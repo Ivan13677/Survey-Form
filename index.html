@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Climate Awareness Survey</title>
+<style>
+:root{--ink:#17302a;--mute:#5a6f68;--line:#d3e0da;--bg:#f3f7f5;--leaf:#1d6b4f;--sky:#e3f1ee;--warn:#b3392b}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+header{background:var(--leaf);color:#fff;padding:16px 22px;font-size:19px;font-weight:600}
+main{max-width:760px;margin:0 auto;padding:22px 16px 60px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:22px;margin-bottom:18px}
+h2,h3{margin:0 0 10px}
+label{display:block;font-weight:600;margin:14px 0 4px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff;color:var(--ink)}
+button{background:var(--leaf);color:#fff;border:0;border-radius:6px;padding:11px 20px;font:inherit;font-weight:600;cursor:pointer;margin-top:16px}
+button:disabled{background:#9db8ae;cursor:not-allowed}
+:focus-visible{outline:3px solid #f2b705;outline-offset:2px}
+.err{color:var(--warn);margin-top:10px;min-height:1.4em}
+.hint{color:var(--mute);font-size:14px}
+.hidden{display:none}
+#bar{position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:5}
+.track{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+.fill{height:100%;background:var(--leaf);width:0;transition:width .3s}
+.q{padding:14px 0;border-top:1px solid var(--line)}
+.opt{display:inline-flex;align-items:center;gap:6px;margin:6px 16px 0 0;font-weight:400}
+.opt input{width:auto}
+#qs .q{border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:14px}
+#qs .q > div{font-weight:700;margin-bottom:6px}
+.lvl{display:inline-block;padding:2px 12px;border-radius:12px;background:var(--sky);color:var(--leaf);font-weight:600;font-size:14px}
+.big{font-size:46px;font-weight:700;color:var(--leaf);line-height:1.1}
+.row{display:flex;align-items:center;gap:12px;margin:8px 0}
+.row .track{flex:1}
+.row span{width:230px;font-size:14px}
+@media(max-width:560px){.row span{width:110px}}
+@media(max-width:560px){
+  #v-survey .card{padding:10px}
+  #qs .q{margin-top:22px}
+  #qs .opt{display:flex;margin:0;padding:10px 0}
+}
+</style>
+</head>
+<body>
+<header>Climate Awareness Survey (SDG 13)</header>
+<main>
+
+<section id="v-start" class="card">
+  <h2>Survey form</h2>
+  <p class="hint">Enter your details to begin, or your email to continue.</p>
+  <label for="name">Name</label>
+  <input id="name" autocomplete="name">
+  <label for="email">Email</label>
+  <input id="email" type="email" autocomplete="email">
+  <button id="go">Continue</button>
+  <div id="msg" class="err" role="status"></div>
+</section>
+
+<section id="v-details" class="card hidden">
+  <h2>Let us know you</h2>
+    <label for="age">Age group</label>
+    <select id="age"><option value="">Select</option><option>18-24</option><option>25-34</option><option>35-44</option><option>45-54</option><option>55 and above</option></select>
+    <label for="edu">Education level</label>
+    <select id="edu"><option value="">Select</option><option>Secondary school or below</option><option>Certificate/Diploma</option><option>Bachelor's degree</option><option>Master's/PhD or above</option></select>
+    <label for="inc">Monthly income range (RM)</label>
+    <select id="inc"><option value="">Select</option><option>Below 2,500</option><option>2,500-4,999</option><option>5,000-9,999</option><option>10,000 and above</option><option>Prefer not to say</option></select>
+    <label style="font-weight:400"><input type="checkbox" id="consent" style="width:auto"> I agree my details are only used for this survey.</label>
+  <button id="go2">Continue</button>
+  <div id="msg2" class="err" role="status"></div>
+</section>
+
+<section id="v-survey" class="hidden">
+  <div id="bar"><div class="hint" id="count"></div><div class="track"><div class="fill" id="fill"></div></div></div>
+  <div class="card"><div id="qs"></div><button id="next">Next</button></div>
+</section>
+
+<section id="v-result" class="hidden"></section>
+<section id="v-admin" class="hidden"></section>
+
+</main>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,doc,getDoc,setDoc,addDoc,collection,getDocs} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getAuth,sendSignInLinkToEmail,isSignInWithEmailLink,signInWithEmailLink} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+/* 1. Firebase: paste your own web app config here */
+const app=initializeApp({apiKey:"AIzaSyD1g_y1EiAjA3GMv2yDhBgVRWrlfT-aIJQ",authDomain:"survey-form-439ae.firebaseapp.com",projectId:"survey-form-439ae",storageBucket:"survey-form-439ae.firebasestorage.app",messagingSenderId:"1039215418602",appId:"1:1039215418602:web:94995064d83176959f4b93"});
+const db=getFirestore(app),auth=getAuth(app);
+
+/* 2. Metrics from Assignment 1: [name, weight %] */
+const METRICS=[["Perceived Climate Risk",20],["Perceived Vulnerability and Personal Impact",10],["Climate Worry and Personal Responsibility",10],["Climate Knowledge",10],["Resource Habits",20],["Policy Literacy",10],["Willingness to Engage",10],["Climate Technology",5],["Digital Tool Readiness",5]];
+const TYPE=["L","L","L","T","F","L","L","L","L"]; /* L = Likert 1-5, T = True/False, F = Frequency 1-4 */
+const DK=[1,0,0,1,0,1,0,1,0];                       /* "I don't know" on M1, M4, M6, M8 */
+const KEY=[true,false,true];                        /* M4 answer key */
+const LIK=["Strongly disagree","Disagree","Neutral","Agree","Strongly agree"];
+const FRQ=["Never","Sometimes","Often","Always"];
+const LV=["Novice","Developing","Climate Ready"];
+
+/* 3. Default questions (3 per metric); the admin can edit the wording */
+const Q=[
+"I believe that climate change is already happening around me.",
+"I believe that climate change is a real danger to my health and safety.",
+"I believe that in the future, my children or loved ones will face a serious problem because of climate change.",
+"Floods, heatwaves or haze are causing problems in my daily life.",
+"If a serious flood, heatwave or haze happens, it would greatly affect my daily life.",
+"I have noticed the weather becoming more extreme over the years.",
+"I often feel worried when I think about what climate change means for my future.",
+"I feel it is my duty to help reduce climate change.",
+"I feel guilty when my own habits cause harm to the environment.",
+"Most of Malaysia's electricity comes from fossil fuels.",
+"Climate change only affects people who live in cold countries.",
+"Rising global temperatures can raise sea level.",
+"How often do you switch off your lights and electrical devices at home when you're not using them?",
+"How often do you separate recyclable items from your rubbish at home?",
+"How often do you bring your own bag when you go shopping, instead of using a plastic bag?",
+"I know climate goals Malaysia has already set, and can explain one to a friend.",
+"I understand how government climate policies work.",
+"I know how I could share my view on climate policy with an official representative.",
+"I would give up some of my free time to join a climate activity.",
+"I would be willing to join a discussion about climate action.",
+"I would personally encourage my friends and family to take part in climate action.",
+"I understand how technologies like solar panels can cut my emissions.",
+"I would switch to a climate-friendly technology if it were available for me.",
+"I would be willing to pay a bit more for a climate-friendly product.",
+"I feel comfortable using apps or websites to look up climate-related information.",
+"I would use an app on my phone to track my own energy use and carbon footprint.",
+"When I see climate news, I can tell whether the source can be trusted."];
+let qtext=[...Q];
+
+/* 4. Messages and links from Assignment 2: MSG[metric][level] = [message, link] */
+const MSG=[
+[["Haven't you seen the danger of climate change in the future? Keep on going and learn more about it.","https://www.youtube.com/watch?v=G4H1N_yXBiA"],["I see you understand some about climate change and its risk but a bit more learning then you fully understand.","https://www.noaa.gov/education/resource-collections/climate/climate-change-impacts"],["Wow. Good job we have a master of climate change and risk here.","https://gec.org.my/volunteer/"]],
+[["You might not notice how climate change affects your personal life yet. Keep learning more about the impacts.","https://www.youtube.com/watch?v=G9t__9Tmwv4"],["I see you already see some climate change affecting your life. But it can also affect your health and many more.","https://www.wwf.org.my/our_work/climate_change/"],["Wow. Good job you can see how climate change fully affects your life.","https://www.ukm.my/jkukm/wp-content/uploads/2025/3702/28.pdf"]],
+[["Haven't noticed or feel any responsibility about climate change yet? Keep learning more about some basic responsibility.","https://www.youtube.com/watch?v=LxgMdjyw8uw"],["You have some responsibility for climate change. But more responsibility can be better.","https://www.un.org/en/actnow/ten-actions"],["Wow. Good job! You have a lot of responsibility for climate change.","https://gec.org.my/volunteer/"]],
+[["You are still learning about the basics of climate change. Keep on going and do not stop learning.","https://www.youtube.com/watch?v=iA23SmHI4I"],["You have some knowledge about climate facts. Keep on learning to make sure you know them all.","https://www.earthday.org/the-climate-change-quiz/"],["Wow. Good Job! Your knowledge about climate is plentiful.","https://www.un.org/en/climatechange/reports"]],
+[["Your daily habits use more resources than they need to. Small changes like switching off unused electronics and sorting rubbish can make a real difference.","https://youtu.be/G4H1N_yXBiA"],["You are already doing something right, like saving energy and recycling. Try making these habits consistent.","https://www.iproperty.com.my/guides/10-simple-ways-malaysian-can-go-green-at-home-13512"],["Great work! Your habits show you use resources responsibly. Keep it up and encourage others to do the same.","https://www.wwf.org.my/our_work/climate_change/towards_net_zero_emissions_by_2050/"]],
+[["You may not know much about the climate laws and targets that affect Malaysia yet. Start with how a country sets its climate goals then you'll see why policy matters.","https://youtu.be/_maaVQMwIPc"],["You know some of Malaysia's climate commitments but not all of it? Read about the country's targets under the agreement.","https://leap.unep.org/en/countries/my/national-legislation/malaysias-third-iteration-nationally-determined-contribution"],["Excellent! You understand climate policy well. Go further by reading Malaysia's national climate change policy in full.","https://councilonstrategicrisks.org/wp-content/uploads/2025/02/USGCRP-Climate-Literacy-Guide-2024.pdf"]],
+[["Not ready to take part in any climate activity yet? Take your time and slowly involve yourself.","https://www.youtube.com/watch?v=yiw6_JakZFc"],["You are ready to take part to join up any climate activity. Choose one that fits your time table.","https://www.un.org/en/actnow"],["Wow, Good Job! Have you thought about hosting your own climate activity?","https://www.wwf.org.my/?30265/Climate-Action-for-Nature-Campaign-Supported-by-Epson"]],
+[["Haven't discovered what climate friendly technology can do yet? Keep learning about it.","https://www.youtube.com/watch?v=TCtIRAFyTIY"],["You have some knowledge of climate technology but keep learning and you find out more.","https://solar.unitrade.com.my/blog/solar-panels-guide/"],["Wow. Good Job! You understand and are actively using climate technology.","https://www.un.org/en/climatechange/raising-ambition/renewable-energy"]],
+[["Not comfortable using digital tools for climate information yet? One simple app or website can help to explore at your own pace.","https://www.nrdc.org/stories/how-spot-and-help-stop-climate-misinformation"],["You have some experience with some digital tools, but you can do more with it.","https://www.makeuseof.com/tracking-carbon-footprint-best-apps/"],["Good job! You are confident with digital tools and what's trustworthy. How about sharing it to others?","https://data.gov.my/dashboard/weather-and-climate"]]];
+const OVERALL=[
+["Your score is {s} out of 100. You are still learning about climate change. Keep it up. Start with the link below, then look at the breakdown to see where to learn more.","https://www.un.org/en/climatechange/what-is-climate-change"],
+["Your score is {s} out of 100. Good job! You already understand climate change, but not fully. There is room to keep going. Check the breakdown below to find your weakest area.","https://www.un.org/en/actnow"],
+["Impressive score of {s} out of 100. You completely understand climate change. Keep it up and think about joining a climate activity nearby.","https://gec.org.my/volunteer/"]];
+
+/* 5. Scoring (DFD process 3.0) */
+const r2=x=>Math.round((x+Number.EPSILON)*100)/100;
+const maxPts=m=>({L:5,T:1,F:4})[TYPE[m]];
+function pts(i,a){const m=i/3|0;
+  if(TYPE[m]==="T")return a==="dk"?0:((a==="T")===KEY[i%3]?1:0);
+  return a==="dk"?1:+a;}
+const lv=(v,scale)=>v<0.4*scale?0:v<0.8*scale?1:2;
+function compute(ans){const sc=[];let total=0;
+  for(let m=0;m<9;m++){let s=0;for(let k=0;k<3;k++)s+=pts(m*3+k,ans[m*3+k]);
+    const x=r2(s/(3*maxPts(m)));sc.push(x);total+=x*METRICS[m][1];}
+  return{sc,total:Math.round(total+1e-9)};}
+
+/* 6. Screens */
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const show=id=>["v-start","v-details","v-survey","v-result","v-admin"].forEach(v=>$(v).classList.toggle("hidden",v!==id));
+const msg=t=>{$("msg").textContent=t};
+let email="",user=null,ans=[],page=0,newName="";
+
+$("go").onclick=async()=>{
+  msg("");email=$("email").value.trim().toLowerCase();
+  if(!/^\S+@\S+\.\S+$/.test(email))return msg("Enter a valid email address.");
+  try{
+    if((await getDoc(doc(db,"admins",email))).exists()){
+      await sendSignInLinkToEmail(auth,email,{url:location.origin+location.pathname,handleCodeInApp:true});
+      localStorage.setItem("adminEmail",email);return msg("Check your email to continue.");}
+    const u=await getDoc(doc(db,"users",email));
+    if(u.exists()){user=u.data();return user.latest?showResult(user.latest):startSurvey();}
+    const nm=$("name").value.trim();
+    if(!nm)return msg("Enter your name to create an account.");
+    newName=nm;show("v-details");
+  }catch(e){msg("Something went wrong: "+e.message)}};
+
+$("go2").onclick=async()=>{
+  const f={name:newName,age_group:$("age").value,education_level:$("edu").value,income_range:$("inc").value};
+  if(!f.age_group||!f.education_level||!f.income_range||!$("consent").checked)return $("msg2").textContent="Complete every field and tick the consent box.";
+  user={...f,email,role:"respondent",created_at:Date.now()};
+  try{await setDoc(doc(db,"users",email),user);startSurvey();}
+  catch(e){$("msg2").textContent="Something went wrong: "+e.message}};
+
+function opts(m){
+  const base=TYPE[m]==="T"?[["T","True"],["F","False"]]:(TYPE[m]==="F"?FRQ:LIK).map((t,k)=>[String(k+1),t]);
+  return DK[m]?base.concat([["dk","I don't know"]]):base;}
+
+function startSurvey(){ans=Array(27).fill(null);page=0;renderPage();show("v-survey");}
+function renderPage(){
+  const [a,b]=page?[12,27]:[0,12];let h="";
+  for(let i=a;i<b;i++){const m=i/3|0;
+    if(i%3===0)h+=`<h3 style="margin-top:18px">${METRICS[m][0]}</h3>`;
+    h+=`<div class="q"><div>${i+1}. ${esc(qtext[i])}</div>`+opts(m).map(([v,t])=>`<label class="opt"><input type="radio" name="q${i}" value="${v}" ${ans[i]===v?"checked":""}>${t}</label>`).join("")+"</div>";}
+  $("qs").innerHTML=h;
+  $("qs").onchange=e=>{ans[+e.target.name.slice(1)]=e.target.value;update();};
+  $("next").textContent=page?"Submit":"Next";update();scrollTo(0,0);}
+function update(){
+  const n=ans.filter(x=>x!==null).length,[a,b]=page?[12,27]:[0,12];
+  $("count").textContent=`${n} of 27 answered`;$("fill").style.width=n/27*100+"%";
+  $("next").disabled=ans.slice(a,b).some(x=>x===null);}
+$("next").onclick=()=>{if(!page){page=1;renderPage();}else submit();};
+
+async function submit(){
+  const {sc,total}=compute(ans);
+  const res={email,answers:ans,scores:sc,total,level:lv(total,100),submitted_at:Date.now(),survey_version:1};
+  try{await addDoc(collection(db,"responses"),res);
+    await setDoc(doc(db,"users",email),{latest:res},{merge:true});showResult(res);}
+  catch(e){alert("Could not save your answers: "+e.message)}}
+
+function showResult(r){
+  const o=OVERALL[r.level];
+  let h=`<div class="card"><h2>Your result</h2><div class="big">${r.total}/100</div><span class="lvl">${LV[r.level]}</span><p>${o[0].replace("{s}",r.total)}</p><a href="${o[1]}" target="_blank" rel="noopener">${o[1]}</a></div><div class="card"><h2>Your breakdown</h2>`;
+  r.scores.forEach((x,m)=>{const l=lv(x,1),g=MSG[m][l];
+    h+=`<div class="q"><div class="row"><span>${METRICS[m][0]}</span><div class="track"><div class="fill" style="width:${x*100}%"></div></div><b>${Math.round(x*100)}%</b></div><span class="lvl">${LV[l]}</span><p>${g[0]}</p><a href="${g[1]}" target="_blank" rel="noopener">Next step</a></div>`;});
+  $("v-result").innerHTML=h+`</div><button id="again">Start new survey</button>`;
+  $("again").onclick=startSurvey;show("v-result");}
+
+/* 7. Admin dashboard (DFD process 4.0) */
+async function showAdmin(){
+  const rs=(await getDocs(collection(db,"responses"))).docs.map(d=>d.data()),n=rs.length;
+  const avg=a=>n?a.reduce((s,x)=>s+x,0)/n:0,cnt=[0,0,0];rs.forEach(r=>cnt[r.level]++);
+  let h=`<div class="card"><h2>Admin dashboard</h2><p>Total responses: <b>${n}</b> &nbsp; Average total score: <b>${avg(rs.map(r=>r.total)).toFixed(1)}</b></p><p>${LV.map((l,i)=>`${l}: <b>${cnt[i]}</b>`).join(" &nbsp; ")}</p></div><div class="card"><h3>Average score per metric</h3>`;
+  METRICS.forEach((m,i)=>{const v=avg(rs.map(r=>r.scores[i]));
+    h+=`<div class="row"><span>${m[0]}</span><div class="track"><div class="fill" style="width:${v*100}%"></div></div><b>${Math.round(v*100)}%</b></div>`;});
+  h+=`</div><div class="card"><h3>Edit question wording</h3>`+qtext.map((t,i)=>`<label for="e${i}">${i+1}. ${METRICS[i/3|0][0]}</label><textarea rows="2" id="e${i}">${esc(t)}</textarea>`).join("")+`<button id="saveq">Save wording</button><div id="saved" class="hint"></div></div>`;
+  $("v-admin").innerHTML=h;show("v-admin");
+  $("saveq").onclick=async()=>{const o={};
+    qtext.forEach((_,i)=>{qtext[i]=$("e"+i).value.trim()||Q[i];o["q"+i]=qtext[i];});
+    try{await setDoc(doc(db,"config","questions"),o);$("saved").textContent="Saved.";}
+    catch(e){$("saved").textContent="Could not save: "+e.message;}};}
+
+/* 8. On load: read any edited question wording, then finish an admin email-link sign-in */
+(async()=>{
+  try{const s=await getDoc(doc(db,"config","questions"));
+    if(s.exists())Object.entries(s.data()).forEach(([k,v])=>{qtext[+k.slice(1)]=v;});}catch(e){}
+  if(isSignInWithEmailLink(auth,location.href)){
+    const e=localStorage.getItem("adminEmail")||prompt("Confirm your email");
+    try{await signInWithEmailLink(auth,e,location.href);history.replaceState(null,"",location.pathname);await showAdmin();}
+    catch(x){msg("Sign-in failed: "+x.message)}}
+})();
+</script>
+</body>
+</html>
