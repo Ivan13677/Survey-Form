@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Climate Awareness Survey</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>Climate Awareness Survey (SDG 13)</header>
+<main>
+
+<section id="v-start" class="card">
+  <h2>Survey form</h2>
+  <p class="hint">Enter your details to begin, or your email to continue.</p>
+  <label for="name">Name</label>
+  <input id="name" autocomplete="name">
+  <label for="email">Email</label>
+  <input id="email" type="email" autocomplete="email">
+  <button id="go">Continue</button>
+  <div id="msg" class="err" role="status"></div>
+</section>
+
+<section id="v-details" class="card hidden">
+  <h2>Let us know you</h2>
+    <label for="age">Age group</label>
+    <select id="age"><option value="">Select</option><option>18-24</option><option>25-34</option><option>35-44</option><option>45-54</option><option>55 and above</option></select>
+    <label for="edu">Education level</label>
+    <select id="edu"><option value="">Select</option><option>Secondary school or below</option><option>Certificate/Diploma</option><option>Bachelor's degree</option><option>Master's/PhD or above</option></select>
+    <label for="inc">Monthly income range (RM)</label>
+    <select id="inc"><option value="">Select</option><option>Below 2,500</option><option>2,500-4,999</option><option>5,000-9,999</option><option>10,000 and above</option><option>Prefer not to say</option></select>
+    <label style="font-weight:400"><input type="checkbox" id="consent" style="width:auto"> I agree my details are only used for this survey.</label>
+  <button id="go2">Continue</button>
+  <div id="msg2" class="err" role="status"></div>
+</section>
+
+<section id="v-survey" class="hidden">
+  <div id="bar"><div class="hint" id="count"></div><div class="track"><div class="fill" id="fill"></div></div></div>
+  <div class="card"><div id="qs"></div><button id="next">Next</button></div>
+</section>
+
+<section id="v-result" class="hidden"></section>
+<section id="v-admin" class="hidden"></section>
+
+</main>
+
+<script type="module" src="script.js"></script>
+</body>
+</html>
